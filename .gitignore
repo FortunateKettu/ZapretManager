@@ -1,0 +1,12 @@
+/build/
+/dist/
+/.venv/
+__pycache__/
+*.exe
+*.bak*
+*.log
+/zapret_manager.json
+/zapret/
+/zapret-*/
+/zapret_backup/
+/_to_delete/

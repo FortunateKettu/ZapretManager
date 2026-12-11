@@ -1,0 +1,39 @@
+name: Publish Zapret Manager
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify the release version
+        shell: pwsh
+        run: |
+          $match = Select-String -LiteralPath zapret_manager.py -Pattern '^APP_VERSION = "(\d+\.\d+\.\d+)"$'
+          if (!$match -or $env:GITHUB_REF_NAME -cne ('v' + $match.Matches[0].Groups[1].Value)) {
+            throw 'The release tag must match v<APP_VERSION> in zapret_manager.py.'
+          }
+      - name: Build the portable EXE
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          python -m py_compile app_updater.py zapret_core.py zapret_manager.py
+          python -m PyInstaller --noconfirm ZapretManager.spec
+      - name: Publish the release and its EXE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" dist/ZapretManager.exe --verify-tag --generate-notes --title "Zapret Manager $env:GITHUB_REF_NAME"
