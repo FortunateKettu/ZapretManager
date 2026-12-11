@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,11 +17,14 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -25,7 +34,7 @@ jobs:
         shell: pwsh
         run: |
           $match = Select-String -LiteralPath zapret_manager.py -Pattern '^APP_VERSION = "(\d+\.\d+\.\d+)"$'
-          if (!$match -or $env:GITHUB_REF_NAME -cne ('v' + $match.Matches[0].Groups[1].Value)) {
+          if (!$match -or $env:RELEASE_TAG -cne ('v' + $match.Matches[0].Groups[1].Value)) {
             throw 'The release tag must match v<APP_VERSION> in zapret_manager.py.'
           }
       - name: Build the portable EXE
@@ -36,4 +45,4 @@ jobs:
       - name: Publish the release and its EXE
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" dist/ZapretManager.exe --verify-tag --generate-notes --title "Zapret Manager $env:GITHUB_REF_NAME"
+        run: gh release create "$env:RELEASE_TAG" dist/ZapretManager.exe --verify-tag --generate-notes --title "Zapret Manager $env:RELEASE_TAG"
